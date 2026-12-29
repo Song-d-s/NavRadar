@@ -35,7 +35,7 @@ from navradar.exporters import (
     status_label,
 )
 from navradar.git_inspector import GitNotFoundError, ensure_git_available
-from navradar.models import RepoInfo, ScanSummary
+from navradar.models import RepoInfo, RepoState, ScanSummary
 from navradar.paths import get_cache_db_path, get_config_file
 from navradar.scanner import scan_workspace
 
@@ -293,6 +293,10 @@ def _print_summary(summary: ScanSummary) -> None:
         return
     if summary.repos:
         console.print(_build_table(summary.repos))
+        for repo in summary.repos:
+            if repo.git.state is RepoState.ERROR and repo.git.error_message:
+                detail = printable(f"{repo.name}: {repo.git.error_message}")
+                console.print(Text(detail), soft_wrap=True)
     else:
         console.print("No repositories with uncommitted changes.")
     noun = "repo" if summary.total_repos == 1 else "repos"
