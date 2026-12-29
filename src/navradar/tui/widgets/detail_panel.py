@@ -31,7 +31,7 @@ def _details(repo: RepoInfo) -> Text:
         Text(),
         *_disk_lines(repo.disk),
         Text(),
-        *_health_lines(repo.health),
+        *(_health_lines(repo.health) if repo.has_health_score else _bare_health_lines()),
     ]
     return Text("\n").join(lines)
 
@@ -72,6 +72,13 @@ def _disk_lines(disk: DiskUsage) -> list[Text]:
     for name, size in sizes:
         lines.append(Text.assemble((f"  {name + ':':<{width}} ", MUTED), format_size(size)))
     return lines
+
+
+def _bare_health_lines() -> list[Text]:
+    return [
+        Text("HEALTH CHECKS (-)", style="bold"),
+        Text("  Not applicable to bare repositories.", style=MUTED),
+    ]
 
 
 def _health_lines(health: HealthCheck) -> list[Text]:

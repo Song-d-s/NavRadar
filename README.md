@@ -90,7 +90,7 @@ navradar scan ~/projects --json | jq -r '.repos[] | select(.git.state == "error"
 - **Status:** `DIRTY` means staged or modified files, and `DIRTY*` means there are untracked files. `BARE` is a repository without working files. `ERROR` means `git` could not read it; the detail panel and Markdown report show why.
 - **↑↓:** commits ahead of and behind the upstream branch, as of your last `git fetch`.
 - **Size:** disk space in use, including `.git` and folders such as `node_modules`.
-- **Health:** the share of README, license and `.gitignore` that is present.
+- **Health:** the share of README, license and `.gitignore` that is present. Bare repositories have no working files, so they are excluded from health totals and the unhealthy filter. They show a dash instead of a health score.
 
 Results are cached for five minutes. Staging, committing or switching branches refreshes a repository sooner, but unstaged edits and new files may not show up until then. Press `r` or use `--no-cache` for current results.
 

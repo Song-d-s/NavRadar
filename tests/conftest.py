@@ -74,3 +74,15 @@ def git_repo_factory(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> GitRepo
         return repo
 
     return factory
+
+
+@pytest.fixture
+def mixed_bare_workspace(git_repo_factory: GitRepoFactory) -> Path:
+    healthy = git_repo_factory(
+        "mixed/healthy", files={"README.md": "x", "LICENSE": "x", ".gitignore": "x"}
+    )
+    git_repo_factory("mixed/unhealthy")
+    git_repo_factory("mixed/hub/.bare", bare=True, commit=False)
+    root = healthy.parent
+    (root / "hub" / ".git").write_text("gitdir: ./.bare\n")
+    return root

@@ -279,26 +279,29 @@ def scan(
     config = _load_config(config_path, max_depth)
     summary = _run_scan(_resolve_roots(root_paths, config), config, use_cache=not no_cache)
     repos = [repo for repo in summary.repos if repo.git.is_dirty or not dirty_only]
-    summary = summary.model_copy(update={"repos": sort_repos(repos, sort, desc)})
+    repos = sort_repos(repos, sort, desc)
     if as_json:
-        typer.echo(export_json(summary))
+        typer.echo(export_json(summary.model_copy(update={"repos": repos})))
     else:
-        _print_summary(summary)
+        _print_summary(summary, repos)
 
 
-def _print_summary(summary: ScanSummary) -> None:
+def _print_summary(summary: ScanSummary, repos: list[RepoInfo]) -> None:
     console = Console()
     if summary.total_repos == 0:
         console.print("No Git repositories found.")
         return
-    if summary.repos:
-        console.print(_build_table(summary.repos))
+    if repos:
+        console.print(_build_table(repos))
     else:
         console.print("No repositories with uncommitted changes.")
     noun = "repo" if summary.total_repos == 1 else "repos"
+    health = (
+        f"{summary.average_health:.0f}%" if any(r.has_health_score for r in summary.repos) else "-"
+    )
     console.print(
         f"{summary.total_repos} {noun} | {summary.dirty_repos} dirty | "
-        f"{format_size(summary.total_bytes)} total | health {summary.average_health:.0f}% | "
+        f"{format_size(summary.total_bytes)} total | health {health} | "
         f"{summary.duration_ms / 1000:.2f}s",
         style=MUTED,
         highlight=False,
@@ -329,7 +332,9 @@ def _build_table(repos: list[RepoInfo]) -> Table:
             else Text("·", style=MUTED),
             Text(format_size(repo.disk.total_bytes)),
             Text(format_age(git.last_commit_at)),
-            Text(f"{score}%", style=GREEN if score == 100 else YELLOW if score >= 50 else RED),
+            Text(f"{score}%", style=GREEN if score == 100 else YELLOW if score >= 50 else RED)
+            if repo.has_health_score
+            else Text("-", style=MUTED),
         )
     return table
 

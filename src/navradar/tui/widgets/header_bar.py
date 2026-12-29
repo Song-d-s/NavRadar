@@ -46,7 +46,7 @@ class HeaderBar(Static):
                 "Health: ",
                 (f"{health:.0f}%", GREEN if health >= 100 else YELLOW if health >= 50 else RED),
             )
-            if summary.total_repos
+            if any(repo.has_health_score for repo in summary.repos)
             else Text("Health: -"),
             Text(_freshness(summary)),
         )
