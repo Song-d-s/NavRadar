@@ -505,3 +505,29 @@ async def test_odd_names_and_messages_are_shown_safely(git_repo_factory: GitRepo
             await pilot.pause()
         "".join(names(table)).encode()
         assert not any("\x1b" in name or "\n" in name for name in names(table))
+
+
+async def test_unhealthy_filter_skips_bare_repos(mixed_bare_workspace: Path) -> None:
+    app = table_app(mixed_bare_workspace)
+    async with app.run_test(size=SIZE) as pilot:
+        table = await ready(app, pilot)
+        assert names(table) == ["healthy", "hub", "unhealthy"]
+        assert "Health: 50%" in header_text(app)
+        assert str(table.get_row_at(1)[0]) == "-"
+        await pilot.press("j")
+        await pilot.pause()
+        assert "Not applicable to bare repositories." in detail_text(app)
+        await pilot.press("u")
+        await pilot.pause()
+        assert names(table) == ["unhealthy"]
+        await pilot.press("a")
+        assert names(table) == ["healthy", "hub", "unhealthy"]
+
+    only_bare = table_app(mixed_bare_workspace / "hub")
+    async with only_bare.run_test(size=SIZE) as pilot:
+        table = await ready(only_bare, pilot)
+        assert "Health: -" in header_text(only_bare)
+        assert names(table) == ["hub"]
+        await pilot.press("u")
+        await pilot.pause()
+        assert not names(table)

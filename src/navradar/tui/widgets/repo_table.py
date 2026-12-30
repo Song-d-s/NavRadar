@@ -106,7 +106,9 @@ def _cells(repo: RepoInfo) -> list[Text]:
         else Text("·", style=MUTED, justify="right")
     )
     return [
-        Text("●", style=GREEN if score == 100 else YELLOW if score >= 50 else RED),
+        Text("●", style=GREEN if score == 100 else YELLOW if score >= 50 else RED)
+        if repo.has_health_score
+        else Text("-", style=MUTED),
         Text(printable(repo.name), no_wrap=True, overflow="ellipsis"),
         Text(branch_label(repo), no_wrap=True, overflow="ellipsis"),
         Text(status, style=_STATUS_COLORS.get(status, YELLOW)),

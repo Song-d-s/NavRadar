@@ -78,7 +78,7 @@ class FilterBar(Horizontal):
             case FilterMode.DIRTY:
                 return repo.git.is_dirty
             case FilterMode.UNHEALTHY:
-                return repo.health.score < 100
+                return repo.is_unhealthy
             case FilterMode.HEAVY:
                 return repo.disk.total_bytes > self._heavy_threshold_mb * 1024 * 1024
 

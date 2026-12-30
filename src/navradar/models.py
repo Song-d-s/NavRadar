@@ -88,6 +88,15 @@ class RepoInfo(BaseModel):
     scanned_at: datetime
     from_cache: bool = False
 
+    @property
+    def has_health_score(self) -> bool:
+        """Bare repositories have no working files to check."""
+        return self.git.state is not RepoState.BARE
+
+    @property
+    def is_unhealthy(self) -> bool:
+        return self.has_health_score and self.health.score < 100
+
 
 class ScanSummary(BaseModel):
     model_config = ConfigDict(frozen=True)

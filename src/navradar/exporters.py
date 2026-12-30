@@ -86,7 +86,9 @@ def export_markdown(summary: ScanSummary) -> str:
                     str(summary.dirty_repos),
                     str(summary.unhealthy_repos),
                     format_size(summary.total_bytes),
-                    f"{summary.average_health:g}%" if summary.total_repos else "-",
+                    f"{summary.average_health:g}%"
+                    if any(repo.has_health_score for repo in summary.repos)
+                    else "-",
                 ]
             ],
         ),
@@ -133,8 +135,8 @@ def _repo_row(repo: RepoInfo) -> list[str]:
         format_size(repo.disk.total_bytes),
         format_size(repo.disk.artifact_total_bytes),
         _format_time(repo.git.last_commit_at) if repo.git.last_commit_at else "never",
-        f"{repo.health.score}%",
-        ", ".join(repo.health.missing_items) or "-",
+        f"{repo.health.score}%" if repo.has_health_score else "-",
+        (", ".join(repo.health.missing_items) or "-") if repo.has_health_score else "-",
         _escape(str(repo.path)),
     ]
 

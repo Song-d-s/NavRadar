@@ -113,6 +113,18 @@ def test_scan_prints_errors_below_the_table(git_repo_factory: GitRepoFactory) ->
     assert totals.startswith("2 repos |")
 
 
+def test_scan_dirty_only_omits_filtered_error_details(git_repo_factory: GitRepoFactory) -> None:
+    root = git_repo_factory("ws/healthy").parent
+    (root / "broken" / ".git").mkdir(parents=True)
+    (root / "healthy" / "untracked.txt").write_text("x")
+
+    result = runner.invoke(app, ["scan", str(root), "--dirty-only", "--no-cache"])
+    assert result.exit_code == 0
+    assert "healthy" in result.stdout
+    assert "broken" not in result.stdout
+    assert "2 repos | 1 dirty" in result.stdout
+
+
 def test_scan_error_details_are_plain_text(
     git_repo_factory: GitRepoFactory, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -426,3 +438,33 @@ def test_odd_names_are_printed_safely(git_repo_factory: GitRepoFactory, command:
     assert result.returncode == 0, result.stderr.decode()
     assert "日本語".encode() in result.stdout
     assert b"\x1b" not in result.stdout
+
+
+def test_bare_repo_has_no_health_percentage(mixed_bare_workspace: Path) -> None:
+    result = runner.invoke(app, ["scan", str(mixed_bare_workspace)])
+    assert result.exit_code == 0, result.output
+    rows = {line.split()[0]: line for line in result.stdout.splitlines() if line.strip()}
+    assert "BARE" in rows["hub"]
+    assert rows["hub"].split()[-1] == "-"
+    assert rows["healthy"].split()[-1] == "100%"
+    assert rows["unhealthy"].split()[-1] == "0%"
+    assert "health 50%" in result.stdout
+    assert (
+        "health 50%"
+        in runner.invoke(app, ["scan", str(mixed_bare_workspace), "--dirty-only"]).stdout
+    )
+    only_bare = runner.invoke(app, ["scan", str(mixed_bare_workspace / "hub")])
+    assert only_bare.exit_code == 0
+    assert "health - |" in only_bare.stdout
+
+
+def test_markdown_report_bare_health_not_applicable(mixed_bare_workspace: Path) -> None:
+    result = runner.invoke(app, ["report", str(mixed_bare_workspace)])
+    assert result.exit_code == 0, result.output
+    row = next(line for line in result.stdout.splitlines() if line.startswith("| hub |"))
+    cells = [cell.strip() for cell in row.split("|")[1:-1]]
+    assert cells[2] == "BARE"
+    assert cells[7:9] == ["-", "-"]
+    assert "| 3 | 0 | 1 |" in result.stdout
+    only_bare = runner.invoke(app, ["report", str(mixed_bare_workspace / "hub")])
+    assert re.search(r"\| 1 \| 0 \| 0 \| [^|]+ \| - \|", only_bare.stdout)

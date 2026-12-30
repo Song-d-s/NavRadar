@@ -210,3 +210,20 @@ def test_repo_deleted_during_the_scan(root: Path, monkeypatch: pytest.MonkeyPatc
     monkeypatch.setattr(scanner, "discover_repos", lambda *args, **kwargs: [root / "clean", gone])
     summary = scan_workspace([root], NavRadarConfig())
     assert [repo.git.state for repo in summary.repos] == [RepoState.CLEAN, RepoState.ERROR]
+
+
+def test_bare_repos_do_not_change_health_totals(mixed_bare_workspace: Path) -> None:
+    summary = scan_workspace([mixed_bare_workspace], NavRadarConfig())
+    assert summary.total_repos == 3
+    assert summary.unhealthy_repos == 1
+    assert summary.average_health == 50.0
+    bare = next(repo for repo in summary.repos if repo.name == "hub")
+    assert bare.git.state is RepoState.BARE
+    assert bare.health.score == 0
+    assert ScanSummary.model_validate_json(export_json(summary)) == summary
+    assert summary.total_bytes == sum(repo.disk.total_bytes for repo in summary.repos)
+
+    all_bare = scan_workspace([mixed_bare_workspace / "hub"], NavRadarConfig())
+    assert all_bare.total_repos == 1
+    assert all_bare.unhealthy_repos == 0
+    assert all_bare.average_health == 0.0
