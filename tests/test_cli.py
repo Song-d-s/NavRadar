@@ -11,10 +11,10 @@ import pytest
 from conftest import ODD_NAMES, GitRepoFactory
 from typer.testing import CliRunner
 
-from navradar import __version__, cli
+from navradar import __version__, cli, scanner
 from navradar.cli import app
 from navradar.config import NavRadarConfig, load_config, render_default_config
-from navradar.models import ScanSummary
+from navradar.models import GitStatus, RepoState, ScanSummary
 from navradar.paths import get_cache_db_path, get_config_file
 from navradar.tui.app import NavRadarApp
 
@@ -86,13 +86,55 @@ def test_runs_as_a_module() -> None:
 def test_scan_prints_a_table(root: Path) -> None:
     result = runner.invoke(app, ["scan", str(root)])
     assert result.exit_code == 0
-    lines = {line.split()[0]: line for line in result.stdout.splitlines() if line.strip()}
+    rows = [line for line in result.stdout.splitlines() if line.strip()]
+    lines = {line.split()[0]: line for line in rows}
     assert "main" in lines["alpha"]
     assert "DIRTY*" in lines["alpha"]
     assert "33%" in lines["alpha"]
     assert "CLEAN" in lines["Beta"]
     assert "never" in lines["gamma"]
-    assert "3 repos | 1 dirty" in result.stdout
+    assert rows[-2] == lines["gamma"]
+    assert rows[-1].startswith("3 repos | 1 dirty")
+
+
+def test_scan_prints_errors_below_the_table(git_repo_factory: GitRepoFactory) -> None:
+    root = git_repo_factory("ws/healthy").parent
+    (root / "broken" / ".git").mkdir(parents=True)
+    broken, _ = scan_json(str(root)).repos
+    assert broken.git.error_message
+
+    result = runner.invoke(app, ["scan", str(root)])
+    assert result.exit_code == 0
+    rows = [line for line in result.stdout.splitlines() if line.strip()]
+    broken_row, healthy_row, detail, totals = rows[-4:]
+    assert "ERROR" in broken_row
+    assert "CLEAN" in healthy_row
+    assert detail == f"broken: {broken.git.error_message}"
+    assert totals.startswith("2 repos |")
+
+
+def test_scan_dirty_only_omits_filtered_error_details(git_repo_factory: GitRepoFactory) -> None:
+    root = git_repo_factory("ws/healthy").parent
+    (root / "broken" / ".git").mkdir(parents=True)
+    (root / "healthy" / "untracked.txt").write_text("x")
+
+    result = runner.invoke(app, ["scan", str(root), "--dirty-only", "--no-cache"])
+    assert result.exit_code == 0
+    assert "healthy" in result.stdout
+    assert "broken" not in result.stdout
+    assert "2 repos | 1 dirty" in result.stdout
+
+
+def test_scan_error_details_are_plain_text(
+    git_repo_factory: GitRepoFactory, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    repo = git_repo_factory("ws/[red]broken")
+    error = GitStatus(state=RepoState.ERROR, error_message="[bold]bad\nref\x1b")
+    monkeypatch.setattr(scanner, "inspect_git", lambda path: error)
+
+    result = runner.invoke(app, ["scan", str(repo)])
+    assert result.exit_code == 0
+    assert "[red]broken: [bold]bad\ufffdref\ufffd" in result.stdout.splitlines()
 
 
 def test_scan_empty_directory(tmp_path: Path) -> None:
